@@ -79,6 +79,40 @@ class ImportConsumerTest {
         }
 
         @Test
+        @DisplayName("CENTRE - should call retrieveCommuneAndUpdate")
+        void handleImportMessage_WithCentre_ShouldCallRetrieveCommuneAndUpdate() {
+            // Given
+            ImportMessage message = ImmutableImportMessage.builder()
+                    .type("CENTRE")
+                    .build();
+
+            // When
+            importConsumer.handleImportMessage(message);
+
+            // Then
+            verify(geoImportService, times(1)).retrieveDeptsAndUpdate();
+            verifyNoMoreInteractions(geoImportService);
+        }
+
+        @Test
+        @DisplayName("POSITION - should call getPosition with commune code")
+        void handleImportMessage_WithPosition_ShouldCallGetPosition() {
+            // Given
+            String deptCode = "33";
+            ImportMessage message = ImmutableImportMessage.builder()
+                    .type("POSITION")
+                    .parentCode(deptCode)
+                    .build();
+
+            // When
+            importConsumer.handleImportMessage(message);
+
+            // Then
+            verify(geoImportService, times(1)).updateCentresForDepartement(deptCode);
+            verifyNoMoreInteractions(geoImportService);
+        }
+
+        @Test
         @DisplayName("Type inconnu - Ne doit appeler aucune méthode du service")
         void handleImportMessage_WithUnknownType_ShouldDoNothing() {
             // Given

@@ -1,4 +1,4 @@
-package fr.nowone.francegeoapi.infrastructure.database.entity;
+package fr.nowone.francegeoapi.infrastructure.database.mongo.entity;
 
 public class GeometrieEntity {
     private String type;
@@ -23,7 +23,7 @@ public class GeometrieEntity {
         return coordinates;
     }
 
-    public void setCoordinates(Object coordinate) {
+    public void setCoordinates(Object coordinates) {
         this.coordinates = coordinates;
     }
 }

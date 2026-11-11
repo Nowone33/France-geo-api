@@ -116,6 +116,7 @@ jobs:
 
       - name: Analyse du Coverage
         uses: madrapps/jacoco-report@v1.7.1
+        continue-on-error: false
         with:
           paths: ${{ github.workspace }}/target/site/jacoco/jacoco.xml
           token: ${{ secrets.GITHUB_TOKEN }}
