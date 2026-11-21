@@ -2,13 +2,27 @@ spring:
   application:
     name: france-geo-api
 
+  datasource:
+    url: ${DATA_SOURCE_URL}
+    username: ${DATA_SOURCE_USER}
+    password: ${DATA_SOURCE_PWD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
 
   data:
     mongodb:
-      uri: mongodb://localhost:27018/france_db
+      uri: ${MONGO_URL}
 
   rabbitmq:
-      host: localhost
+      host: ${RABBIT_HOST}
       port: 5673
-      username: guest
-      password: guest
+      username: ${RABBIT_USER}
+      password: ${RABBIT_PWD}
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: 3600000

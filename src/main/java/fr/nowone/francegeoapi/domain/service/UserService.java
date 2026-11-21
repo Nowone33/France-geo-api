@@ -1,11 +1,11 @@
 package fr.nowone.francegeoapi.domain.service;
 
+import fr.nowone.francegeoapi.domain.model.ImmutableUserMetier;
 import fr.nowone.francegeoapi.domain.model.Role;
+import fr.nowone.francegeoapi.domain.model.UserMetier;
 import fr.nowone.francegeoapi.domain.ports.primary.UserPrimaryPort;
-import fr.nowone.francegeoapi.infrastructure.database.sql.entity.RoleEntity;
-import fr.nowone.francegeoapi.infrastructure.database.sql.entity.UserEntity;
-import fr.nowone.francegeoapi.infrastructure.database.sql.repository.RoleRepository;
-import fr.nowone.francegeoapi.infrastructure.database.sql.repository.UserRepository;
+import fr.nowone.francegeoapi.domain.ports.secondary.RoleSecondaryPort;
+import fr.nowone.francegeoapi.domain.ports.secondary.UserSecondaryPort;
 import fr.nowone.francegeoapi.security.JwtUtils;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,67 +30,85 @@ import java.util.UUID;
 public class UserService implements UserPrimaryPort {
 
 
-
-    private final UserRepository userRepository;
-    private final RoleRepository roleRepository;
+    private final UserSecondaryPort userSecondaryPort;
+    private final RoleSecondaryPort  roleSecondaryPort;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
 
-    public UserService (UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder, JwtUtils jwtUtils) {
-        this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
+    public UserService(UserSecondaryPort userSecondaryPort, RoleSecondaryPort roleSecondaryPort, PasswordEncoder passwordEncoder, JwtUtils jwtUtils) {
+        this.userSecondaryPort = userSecondaryPort;
+        this.roleSecondaryPort = roleSecondaryPort;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtils = jwtUtils;
-
     }
 
     @Override
     @Transactional
     public void register(String email, String rawPassword, String firstName, String lastName) {
-        if(userRepository.existsByEmail(email)){
+        if(userSecondaryPort.existsByEmail(email)){
             throw new IllegalArgumentException("Il y a deja un compte associé à cet email");
         }
         String hashedPassword = passwordEncoder.encode(rawPassword);
         // A virer (les roles sont inscrits avec un script en BDD) un nouvel utilisateur sera set par défaut avec le role user.
         // L'admin via son dashboard pourra ensuite faire une elevation de privilège.
-        RoleEntity defaultRole = roleRepository.findByName("ROLE_USER")
+        Role defaultRole = roleSecondaryPort.findByName("ROLE_USER")
                 .orElseThrow(() -> new IllegalStateException("ROLE_USER absent de la base de donnée"));
         // 4. Crée et sauvegarde l'entité
-        UserEntity newUser = new UserEntity();
-        newUser.setEmail(email);
-        newUser.setPasswordHash(hashedPassword);
-        newUser.setFirstName(firstName);
-        newUser.setLastName(lastName);
-        newUser.setRoles(Set.of(defaultRole));
-        userRepository.save(newUser);
+        UserMetier newUser = ImmutableUserMetier.builder()
+                .email(email)
+                .password(hashedPassword)
+                .firstName(firstName)
+                .lastName(lastName)
+                .roles(Set.of(defaultRole))
+                .build();
+        userSecondaryPort.save(newUser);
     }
 
     @Override
     public String login(String email, String rawPassword) {
-        UserEntity user =  userRepository.findByEmail(email)
+        UserMetier user =  userSecondaryPort.findByEmail(email)
                 .orElseThrow(() -> new BadCredentialsException("Informations de connexion invalides"));
-        if(!user.isEnabled()){
+        // Le compte est actif ?
+        if(!user.enabled()){
             throw new BadCredentialsException("Ce compte est désactivé");
         }
+
+        // Le mot de passe est correct ?
+        if(!passwordEncoder.matches(rawPassword, user.getPassword())){
+            throw new BadCredentialsException("Credenciales incorrectas");
+        }
+
         return jwtUtils.generateToken(email);
     }
 
     @Override
     @Transactional
     public void deleteAccount(String email) {
-        UserEntity user = userRepository.findByEmail(email)
+        UserMetier user = userSecondaryPort.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
-        user.setEnabled(false);
-        userRepository.delete(user);
+
+        userSecondaryPort.delete(user);
     }
 
     @Transactional
     public void disableAccount(UUID userId) {
-        UserEntity user = userRepository.findById(userId)
+        UserMetier user = userSecondaryPort.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
 
-        user.setEnabled(false);
-        userRepository.save(user);
+        UserMetier toBeDisabled = ImmutableUserMetier.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .password(user.getPassword())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .enabled(false)
+                .roles(user.getRoles())
+                .created(user.getCreated())
+                .updated(user.getUpdated())
+                .favouriteCommunes(user.getFavouriteCommunes())
+                .weatherAlerts(user.getWeatherAlerts())
+                .build();
+        userSecondaryPort.save(toBeDisabled);
     }
 
 }

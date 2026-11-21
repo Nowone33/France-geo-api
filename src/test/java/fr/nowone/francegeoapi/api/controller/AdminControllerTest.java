@@ -4,13 +4,19 @@ import fr.nowone.francegeoapi.api.dto.ImmutableImportMessage;
 import fr.nowone.francegeoapi.api.dto.ImportMessage;
 import fr.nowone.francegeoapi.domain.ports.primary.GeoPrimaryPort;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
+import fr.nowone.francegeoapi.security.JwtAuthFilter;
+import fr.nowone.francegeoapi.security.JwtUtils;
+import fr.nowone.francegeoapi.security.SecurityConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,9 +27,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminController.class)
+@Import({SecurityConfig.class, JwtAuthFilter.class})
 class AdminControllerTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private JwtUtils jwtUtils;
 
     @MockitoBean
     private RabbitTemplate rabbitTemplate;
@@ -37,6 +50,7 @@ class AdminControllerTest {
 
         @Test
         @DisplayName("Should send a message RabbitMQ and send back a success message")
+        @WithMockUser(roles = "ADMIN")
         void shouldLaunchImportSuccessfully() throws Exception {
             String typeParam = "COMMUNE";
             ImportMessage expectedMessage = ImmutableImportMessage.builder()
@@ -63,6 +77,7 @@ class AdminControllerTest {
 
         @Test
         @DisplayName("Should call service to calcule population")
+        @WithMockUser(roles = "ADMIN")
         void shouldComputePopulationSuccessfully() throws Exception {
             doNothing().when(geoPrimaryPort).updateAllPopulation();
 

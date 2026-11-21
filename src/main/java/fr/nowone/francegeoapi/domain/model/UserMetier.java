@@ -24,7 +24,7 @@ public interface UserMetier {
     @Nullable
     LocalDateTime getUpdated();
     @Nullable
-    Set<FavouriteCommune> getFavouriteCommences();
+    Set<FavouriteCommune> getFavouriteCommunes();
     @Nullable
     Set<WeatherAlert> getWeatherAlerts();
 }

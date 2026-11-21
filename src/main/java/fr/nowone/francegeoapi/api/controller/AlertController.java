@@ -28,7 +28,7 @@ public class AlertController {
     }
 
     @PutMapping
-    public ResponseEntity<?> updateAlertOnCommune(
+    public ResponseEntity<Void> updateAlert(
             @RequestBody AlertRequest request,
             @AuthenticationPrincipal UserDetails user){
 

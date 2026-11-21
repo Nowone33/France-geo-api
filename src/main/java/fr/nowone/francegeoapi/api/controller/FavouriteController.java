@@ -22,10 +22,10 @@ public class FavouriteController {
 
     @PostMapping("/{communeCode}")
     public ResponseEntity<Void> addFavourite(
-            @PathVariable String communeCode,
+            @PathVariable("communeCode") String codeCommune,
             @AuthenticationPrincipal UserDetails user){
 
-        preferencesPort.addFavourite(user.getUsername(), communeCode);
+        preferencesPort.addFavourite(user.getUsername(), codeCommune);
         return ResponseEntity.ok().build();
     }
 
@@ -35,9 +35,9 @@ public class FavouriteController {
 
     }
 
-    @DeleteMapping("/{communeCode")
+    @DeleteMapping("/{communeCode}")
     public ResponseEntity<Void> deleteFavourite(
-            @PathVariable String codeCommune,
+            @PathVariable("communeCode") String codeCommune,
             @AuthenticationPrincipal UserDetails user){
 
         preferencesPort.removeFavourite(user.getUsername(), codeCommune);

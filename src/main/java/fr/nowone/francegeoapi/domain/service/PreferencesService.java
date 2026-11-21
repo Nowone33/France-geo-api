@@ -1,18 +1,14 @@
 package fr.nowone.francegeoapi.domain.service;
 
-import fr.nowone.francegeoapi.domain.model.FavouriteCommune;
-import fr.nowone.francegeoapi.domain.model.TypeAlert;
+import fr.nowone.francegeoapi.domain.model.*;
 import fr.nowone.francegeoapi.domain.ports.primary.PreferencesPrimaryPort;
-import fr.nowone.francegeoapi.infrastructure.database.sql.entity.FavouriteCommuneEntity;
-import fr.nowone.francegeoapi.infrastructure.database.sql.entity.UserEntity;
-import fr.nowone.francegeoapi.infrastructure.database.sql.entity.WeatherAlertEntity;
-import fr.nowone.francegeoapi.infrastructure.database.sql.repository.FavouriteCommuneRepository;
-import fr.nowone.francegeoapi.infrastructure.database.sql.repository.UserRepository;
-import fr.nowone.francegeoapi.infrastructure.database.sql.repository.WeatherAlertRepository;
-import fr.nowone.francegeoapi.infrastructure.mapper.FavouriteMapper;
+import fr.nowone.francegeoapi.domain.ports.secondary.FavouriteCommuneSecondaryPort;
+import fr.nowone.francegeoapi.domain.ports.secondary.UserSecondaryPort;
+import fr.nowone.francegeoapi.domain.ports.secondary.WeatherAlertSecondaryPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /*
@@ -31,113 +27,137 @@ import java.util.List;
 @Service
 public class PreferencesService implements PreferencesPrimaryPort {
 
-    private final UserRepository userRepository;
-    private final FavouriteCommuneRepository favouriteRepository;
-    private final WeatherAlertRepository alertRepository;
-    private final FavouriteMapper favouriteMapper;
+    private final UserSecondaryPort userPort;
+    private final FavouriteCommuneSecondaryPort favouritePort;
+    private final WeatherAlertSecondaryPort alertSecondaryPort;
 
-    public PreferencesService(UserRepository userRepository,
-                              FavouriteCommuneRepository favouriteRepository,
-                              WeatherAlertRepository alertRepository,
-                              FavouriteMapper favouriteMapper) {
-        this.userRepository = userRepository;
-        this.favouriteRepository = favouriteRepository;
-        this.alertRepository = alertRepository;
-        this.favouriteMapper = favouriteMapper;
+
+    public PreferencesService(UserSecondaryPort userPort, FavouriteCommuneSecondaryPort favouritePort, WeatherAlertSecondaryPort alertSecondaryPort) {
+        this.userPort = userPort;
+        this.favouritePort = favouritePort;
+        this.alertSecondaryPort = alertSecondaryPort;
     }
 
     @Override
     @Transactional
     public void addFavourite(String userMail, String communeCode) {
-        UserEntity user = userRepository.findByEmail(userMail)
+        UserMetier user = userPort.findByEmail(userMail)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
 
-        List<FavouriteCommuneEntity> favorites = favouriteRepository.findAllByUser_Id(user.getId());
+        List<FavouriteCommune> favorites = favouritePort.findAllByUser_Id(user.getId());
         boolean exists = favorites.stream()
                 .anyMatch(fav -> fav.getCommuneCode().equals(communeCode));
 
         if(exists){
             throw new IllegalStateException("Cette commune est déjà dans vos favoris.");
         }
-        FavouriteCommuneEntity favourite = new FavouriteCommuneEntity();
-        favourite.setUser(user);
-        favourite.setCommuneCode(communeCode);
-        favouriteRepository.save(favourite);
+        FavouriteCommune favourite = ImmutableFavouriteCommune.builder()
+                .userMetier(user)
+                .communeCode(communeCode)
+                .addedAt(LocalDateTime.now())
+                .build();
+
+        favouritePort.save(favourite);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<FavouriteCommune> getFavouriteCommunes(String userMail) {
-        UserEntity user = userRepository.findByEmail(userMail)
+        UserMetier user = userPort.findByEmail(userMail)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
 
-        List<FavouriteCommuneEntity> entities = favouriteRepository.findAllByUser_Id(user.getId());
-
-        return entities.stream().map(favouriteMapper::toDomain).toList();
+        return favouritePort.findAllByUser_Id(user.getId());
     }
 
     @Override
     @Transactional
     public void removeFavourite(String userMail, String communeCode) {
-        UserEntity user = userRepository.findByEmail(userMail)
+        UserMetier user = userPort.findByEmail(userMail)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
-        favouriteRepository.deleteByUserAndCommuneCode(user.getId(), communeCode);
+        favouritePort.deleteByUserAndCommuneCode(user.getId(), communeCode);
 
     }
 
     @Override
     @Transactional
     public void addAlert(String userMail, String communeCode, TypeAlert type, double threshold) {
-        UserEntity user = userRepository.findByEmail(userMail)
+        UserMetier user = userPort.findByEmail(userMail)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
 
-        WeatherAlertEntity alert = new WeatherAlertEntity();
-        alert.setUser(user);
-        alert.setCommuneCode(communeCode);
-        alert.setTypeAlert(type);
-        alert.setThresholdValue(threshold);
-        alertRepository.save(alert);
+        WeatherAlert alert = ImmutableWeatherAlert.builder()
+                .user(user)
+                .communeCode(communeCode)
+                .typeAlert(type)
+                .tresholdValue(threshold)
+                .build();
+
+        alertSecondaryPort.save(alert);
     }
 
     @Override
     @Transactional
     public void updateAlert(String userMail, String communeCode, TypeAlert type, double threshold) {
-        UserEntity user = userRepository.findByEmail(userMail)
+        UserMetier user = userPort.findByEmail(userMail)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
-        WeatherAlertEntity alert = new WeatherAlertEntity();
-        alert.setUser(user);
-        alert.setCommuneCode(communeCode);
-        alert.setTypeAlert(type);
-        alert.setThresholdValue(threshold);
-        alertRepository.save(alert);
+
+        // Recuperer l'alerte qui fait l'objet de la mise à jour
+        WeatherAlert alert =  alertSecondaryPort.findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type).orElse(null);
+
+        if(alert == null){
+            throw new IllegalArgumentException("Aucune alerte ne correspond à la recherche");
+        }
+        // Préparer la mise à jour de l'alerte
+        WeatherAlert toBeUpdated = ImmutableWeatherAlert.builder()
+                .id(alert.getId())
+                .user(user)
+                .communeCode(communeCode)
+                .typeAlert(type)
+                .tresholdValue(threshold)
+                .lastTriggerAt(alert.getLastTriggerAt())
+                .build();
+
+        alertSecondaryPort.save(toBeUpdated);
     }
 
     @Override
     @Transactional
     public void silentAlert(String userEmail, String communeCode, TypeAlert type) {
-        UserEntity user = userRepository.findByEmail(userEmail)
+        UserMetier user = userPort.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
 
-        WeatherAlertEntity alert = alertRepository.findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type.toString());
+        WeatherAlert alert =
+                alertSecondaryPort.findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type).orElse(null);
 
         if(alert == null){
            throw new IllegalArgumentException("Aucune alerte ne correspond à la recherche");
         }
-        alert.setActive(false);
-        alertRepository.save(alert);
+        WeatherAlert inactiveAlert = ImmutableWeatherAlert.builder()
+                .id(alert.getId())
+                .user(alert.getUser())
+                .communeCode(alert.getCommuneCode())
+                .typeAlert(type)
+                .tresholdValue(alert.getTresholdValue())
+                .isActive(false)
+                .lastTriggerAt(alert.getLastTriggerAt())
+                .build();
+
+        alertSecondaryPort.save(inactiveAlert);
 
     }
 
     @Override
     @Transactional
     public void removeAlert(String userMail, String communeCode, TypeAlert type) {
-        UserEntity user = userRepository.findByEmail(userMail)
+        UserMetier user = userPort.findByEmail(userMail)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
 
-        WeatherAlertEntity alert = alertRepository.findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type.toString());
+        WeatherAlert alert =
+                alertSecondaryPort
+                        .findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type)
+                        .orElse(null);
         if(alert == null){
             throw new IllegalArgumentException("Aucune alerte ne correspond à la recherche");
         }
-        alertRepository.delete(alert);
+        alertSecondaryPort.delete(alert);
     }
 }

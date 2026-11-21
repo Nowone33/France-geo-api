@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import org.immutables.value.Value;
 
+import javax.annotation.Nullable;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -11,11 +12,14 @@ import java.util.UUID;
 @JsonSerialize(as = ImmutableWeatherAlert.class)
 @JsonDeserialize(as = ImmutableWeatherAlert.class)
 public interface WeatherAlert {
+    @Nullable
     UUID getId();
     UserMetier getUser();
     String getCommuneCode();
     TypeAlert getTypeAlert();
     double getTresholdValue();
-    boolean isActive();
+    @Value.Default
+    default boolean isActive(){return true;}
+    @Nullable
     LocalDateTime getLastTriggerAt();
 }

@@ -13,5 +13,5 @@ public interface FavouriteCommuneRepository extends JpaRepository<FavouriteCommu
 
     List<FavouriteCommuneEntity> findAllByUser_Id(UUID userId);
     boolean existsByUserAndCommuneCode(UserEntity user, String communeCode);
-    void deleteByUserAndCommuneCode(UUID userId, String communeCode);
+    void deleteByUser_IdAndCommuneCode(UUID userId, String communeCode);
 }
