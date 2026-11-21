@@ -41,16 +41,12 @@ public class PreferencesService implements PreferencesPrimaryPort {
     @Override
     @Transactional
     public void addFavourite(String userMail, String communeCode) {
-        UserMetier user = userPort.findByEmail(userMail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        UserMetier user = retrieveUser(userMail);
 
-        List<FavouriteCommune> favorites = favouritePort.findAllByUser_Id(user.getId());
-        boolean exists = favorites.stream()
-                .anyMatch(fav -> fav.getCommuneCode().equals(communeCode));
-
-        if(exists){
+        if(favouritePort.existByUserAndCommune(user.getId(), communeCode)){
             throw new IllegalStateException("Cette commune est déjà dans vos favoris.");
         }
+
         FavouriteCommune favourite = ImmutableFavouriteCommune.builder()
                 .userMetier(user)
                 .communeCode(communeCode)
@@ -63,17 +59,14 @@ public class PreferencesService implements PreferencesPrimaryPort {
     @Override
     @Transactional(readOnly = true)
     public List<FavouriteCommune> getFavouriteCommunes(String userMail) {
-        UserMetier user = userPort.findByEmail(userMail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
-
+        UserMetier user = retrieveUser(userMail);
         return favouritePort.findAllByUser_Id(user.getId());
     }
 
     @Override
     @Transactional
     public void removeFavourite(String userMail, String communeCode) {
-        UserMetier user = userPort.findByEmail(userMail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        UserMetier user = retrieveUser(userMail);
         favouritePort.deleteByUserAndCommuneCode(user.getId(), communeCode);
 
     }
@@ -81,8 +74,7 @@ public class PreferencesService implements PreferencesPrimaryPort {
     @Override
     @Transactional
     public void addAlert(String userMail, String communeCode, TypeAlert type, double threshold) {
-        UserMetier user = userPort.findByEmail(userMail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        UserMetier user = retrieveUser(userMail);
 
         WeatherAlert alert = ImmutableWeatherAlert.builder()
                 .user(user)
@@ -97,15 +89,14 @@ public class PreferencesService implements PreferencesPrimaryPort {
     @Override
     @Transactional
     public void updateAlert(String userMail, String communeCode, TypeAlert type, double threshold) {
-        UserMetier user = userPort.findByEmail(userMail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        UserMetier user = retrieveUser(userMail);
 
         // Recuperer l'alerte qui fait l'objet de la mise à jour
-        WeatherAlert alert =  alertSecondaryPort.findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type).orElse(null);
+        WeatherAlert alert =  alertSecondaryPort
+                .findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Aucune alerte ne correspond à la recherche"));
 
-        if(alert == null){
-            throw new IllegalArgumentException("Aucune alerte ne correspond à la recherche");
-        }
         // Préparer la mise à jour de l'alerte
         WeatherAlert toBeUpdated = ImmutableWeatherAlert.builder()
                 .id(alert.getId())
@@ -122,15 +113,13 @@ public class PreferencesService implements PreferencesPrimaryPort {
     @Override
     @Transactional
     public void silentAlert(String userEmail, String communeCode, TypeAlert type) {
-        UserMetier user = userPort.findByEmail(userEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        UserMetier user = retrieveUser(userEmail);
 
         WeatherAlert alert =
-                alertSecondaryPort.findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type).orElse(null);
+                alertSecondaryPort.findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type)
+                        .orElseThrow(() -> new IllegalArgumentException("Aucune alerte ne correspond à la recherche"));
 
-        if(alert == null){
-           throw new IllegalArgumentException("Aucune alerte ne correspond à la recherche");
-        }
+
         WeatherAlert inactiveAlert = ImmutableWeatherAlert.builder()
                 .id(alert.getId())
                 .user(alert.getUser())
@@ -148,16 +137,18 @@ public class PreferencesService implements PreferencesPrimaryPort {
     @Override
     @Transactional
     public void removeAlert(String userMail, String communeCode, TypeAlert type) {
-        UserMetier user = userPort.findByEmail(userMail)
-                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
+        UserMetier user = retrieveUser(userMail);
 
         WeatherAlert alert =
                 alertSecondaryPort
                         .findByUserIdAndCommuneCodeAndTypeAlert(user.getId(), communeCode, type)
-                        .orElse(null);
-        if(alert == null){
-            throw new IllegalArgumentException("Aucune alerte ne correspond à la recherche");
-        }
+                        .orElseThrow(() ->new IllegalArgumentException("Aucune alerte ne correspond à la recherche"));
+
         alertSecondaryPort.delete(alert);
+    }
+
+    private UserMetier retrieveUser(String email) {
+        return userPort.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable"));
     }
 }

@@ -90,6 +90,7 @@ public class UserService implements UserPrimaryPort {
         userSecondaryPort.delete(user);
     }
 
+    @Override
     @Transactional
     public void disableAccount(UUID userId) {
         UserMetier user = userSecondaryPort.findById(userId)

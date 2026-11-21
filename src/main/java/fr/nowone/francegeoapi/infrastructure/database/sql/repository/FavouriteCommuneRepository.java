@@ -12,6 +12,6 @@ import java.util.UUID;
 public interface FavouriteCommuneRepository extends JpaRepository<FavouriteCommuneEntity, UUID> {
 
     List<FavouriteCommuneEntity> findAllByUser_Id(UUID userId);
-    boolean existsByUserAndCommuneCode(UserEntity user, String communeCode);
+    boolean existsByUser_IdAndCommuneCode(UUID userId, String communeCode);
     void deleteByUser_IdAndCommuneCode(UUID userId, String communeCode);
 }

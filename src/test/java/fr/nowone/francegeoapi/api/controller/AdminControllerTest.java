@@ -3,6 +3,7 @@ package fr.nowone.francegeoapi.api.controller;
 import fr.nowone.francegeoapi.api.dto.ImmutableImportMessage;
 import fr.nowone.francegeoapi.api.dto.ImportMessage;
 import fr.nowone.francegeoapi.domain.ports.primary.GeoPrimaryPort;
+import fr.nowone.francegeoapi.domain.ports.primary.UserPrimaryPort;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
 import fr.nowone.francegeoapi.security.JwtAuthFilter;
 import fr.nowone.francegeoapi.security.JwtUtils;
@@ -43,6 +44,9 @@ class AdminControllerTest {
 
     @MockitoBean
     private GeoPrimaryPort geoPrimaryPort;
+
+    @MockitoBean
+    private UserPrimaryPort userPrimaryPort;
 
     @Nested
     @DisplayName("GET /launch-import")

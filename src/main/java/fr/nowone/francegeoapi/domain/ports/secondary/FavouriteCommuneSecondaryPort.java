@@ -9,4 +9,5 @@ public interface FavouriteCommuneSecondaryPort {
     List<FavouriteCommune> findAllByUser_Id(UUID user_id);
     void save(FavouriteCommune favourite);
     void deleteByUserAndCommuneCode(UUID user_id, String communeCode);
+    boolean existByUserAndCommune(UUID user_id, String communeCode);
 }

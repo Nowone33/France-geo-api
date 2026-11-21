@@ -1,5 +1,7 @@
 package fr.nowone.francegeoapi.api.controller;
 
+import fr.nowone.francegeoapi.api.dto.FavouriteCommuneDTO;
+import fr.nowone.francegeoapi.api.mapper.FavouriteCommuneDTOMapper;
 import fr.nowone.francegeoapi.domain.model.FavouriteCommune;
 import fr.nowone.francegeoapi.domain.ports.primary.PreferencesPrimaryPort;
 import org.springframework.http.ResponseEntity;
@@ -14,11 +16,12 @@ import java.util.List;
 public class FavouriteController {
 
     private final PreferencesPrimaryPort preferencesPort;
+    private final FavouriteCommuneDTOMapper mapper;
 
-    public FavouriteController(PreferencesPrimaryPort preferencesPort) {
+    public FavouriteController(PreferencesPrimaryPort preferencesPort, FavouriteCommuneDTOMapper mapper) {
         this.preferencesPort = preferencesPort;
+        this.mapper = mapper;
     }
-
 
     @PostMapping("/{communeCode}")
     public ResponseEntity<Void> addFavourite(
@@ -30,8 +33,9 @@ public class FavouriteController {
     }
 
     @GetMapping()
-    public ResponseEntity<List<FavouriteCommune>> getFavourites(@AuthenticationPrincipal UserDetails user){
-        return ResponseEntity.ok(preferencesPort.getFavouriteCommunes(user.getUsername()));
+    public ResponseEntity<List<FavouriteCommuneDTO>> getFavourites(@AuthenticationPrincipal UserDetails user){
+        List<FavouriteCommune> favFromDomain = preferencesPort.getFavouriteCommunes(user.getUsername());
+        return ResponseEntity.ok(favFromDomain.stream().map(mapper::toDto).toList());
 
     }
 
