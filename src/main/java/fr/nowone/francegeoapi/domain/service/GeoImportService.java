@@ -2,10 +2,8 @@ package fr.nowone.francegeoapi.domain.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import fr.nowone.francegeoapi.api.dto.GouvFeature;
-import fr.nowone.francegeoapi.api.dto.GouvFeatureCollectionResponse;
-import fr.nowone.francegeoapi.api.dto.ImmutableImportMessage;
-import fr.nowone.francegeoapi.api.dto.ImportMessage;
+import com.fasterxml.jackson.databind.type.CollectionType;
+import fr.nowone.francegeoapi.api.dto.*;
 import fr.nowone.francegeoapi.domain.model.Geometrie;
 import fr.nowone.francegeoapi.domain.model.ImmutableZoneGeographique;
 import fr.nowone.francegeoapi.domain.model.ZoneGeographique;
@@ -15,6 +13,7 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -191,6 +190,72 @@ public class GeoImportService {
 
         }catch (Exception ex){
             LOGGER.severe("[X] Erreur critique lors de la récupération des communes: " + ex.getMessage());
+            ex.printStackTrace();
+        }
+    }
+
+    public void retrieveCommuneAndUpdate() {
+        List<ZoneGeographique> communes = geoSecondaryPort.findAllCommunes();
+        LOGGER.info("[!] Lancement de la mise à jour des centres pour " + communes.size() + " communes...");
+        communes.forEach(commune -> {
+            // Lancement de l'appel pour mise à jour des communes avec leur position
+            ImportMessage message = ImmutableImportMessage.builder()
+                    .type("POSITION")
+                    .parentCode(commune.getCode())
+                    .build();
+
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.IMPORT_EXCHANGE,
+                    RabbitMQConfig.IMPORT_ROUTING_KEY,
+                    message
+            );
+        });
+    }
+
+    /**
+     * @deprecated Utiliser {@link #retrieveCommuneAndUpdate()} (nom corrigé)
+     */
+    @Deprecated
+    public void retriveveCommuneAndUpdate() {
+        retrieveCommuneAndUpdate();
+    }
+
+    public void getPosition(String codeCommune) {
+        String url = "https://geo.api.gouv.fr/communes?code=" + codeCommune + "&fields=code,nom,centre";
+
+        try {
+            LOGGER.info("[!] Appel à l'API gouv pour récupération de la position de la commune : " + codeCommune);
+            String jsonRaw = webClient.get()
+                    .uri(url)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+
+            CollectionType collectionType = objectMapper.getTypeFactory().constructCollectionType(List.class, PositionCommuneResponse.class);
+            List<PositionCommuneResponse> response = objectMapper.readValue(jsonRaw, collectionType);
+
+            if (response == null || response.isEmpty()) {
+                LOGGER.warning("[?] Aucune donnée de centre retournée pour la commune " + codeCommune);
+                return;
+            }
+
+            PositionCommuneResponse positionResponse = response.getFirst();
+
+            if (positionResponse != null && positionResponse.getCentre() != null) {
+                ZoneGeographique communeToUpdate = geoSecondaryPort.findByCode(codeCommune)
+                        .orElseThrow(() -> new IllegalArgumentException("Aucune commune trouvée pour ce code : " + codeCommune));
+
+                ZoneGeographique communeToSave = ImmutableZoneGeographique.builder()
+                        .from(communeToUpdate)
+                        .centre(positionResponse.getCentre())
+                        .build();
+
+                geoSecondaryPort.save(communeToSave);
+                LOGGER.info("[OK] Centre mis à jour pour la commune : " + codeCommune);
+            }
+
+        } catch (Exception ex) {
+            LOGGER.severe("[X] Erreur critique lors de la récupération de la position des communes: " + ex.getMessage());
             ex.printStackTrace();
         }
     }

@@ -4,6 +4,7 @@ import fr.nowone.francegeoapi.domain.model.PointCoordonnee;
 import fr.nowone.francegeoapi.domain.model.ZoneGeographique;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface GeoSecondaryPort {
     ZoneGeographique findCommuneAtPoint(String type, PointCoordonnee point);
@@ -11,4 +12,6 @@ public interface GeoSecondaryPort {
     List<ZoneGeographique> findChildren(String parentCode, String type);
     void updateAllPopulation();
     void save(ZoneGeographique zoneGeographique);
+    List<ZoneGeographique> findAllCommunes();
+    Optional<ZoneGeographique> findByCode(String code);
 }

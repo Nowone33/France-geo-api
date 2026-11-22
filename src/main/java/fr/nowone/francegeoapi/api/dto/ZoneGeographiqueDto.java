@@ -8,6 +8,7 @@ public record ZoneGeographiqueDto (String id,
                                    String type,
                                    String parentCode,
                                    GeometrieDto geometrie,
-                                   Long population) {
+                                   Long population,
+                                   GeometrieDto centre) {
 }
 

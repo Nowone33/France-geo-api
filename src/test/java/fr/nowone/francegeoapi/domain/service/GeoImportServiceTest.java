@@ -2,6 +2,9 @@ package fr.nowone.francegeoapi.domain.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.nowone.francegeoapi.api.dto.ImportMessage;
+import fr.nowone.francegeoapi.domain.model.ImmutableGeometrie;
+import fr.nowone.francegeoapi.domain.model.ImmutableZoneGeographique;
+import fr.nowone.francegeoapi.domain.model.TypeGeometrie;
 import fr.nowone.francegeoapi.domain.model.ZoneGeographique;
 import fr.nowone.francegeoapi.domain.ports.secondary.GeoSecondaryPort;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
@@ -17,6 +20,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.Optional;
+
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -198,6 +205,117 @@ class GeoImportServiceTest {
             assertThat(savedCommune.getType()).isEqualTo("COMMUNE");
             assertThat(savedCommune.getParentCode()).isEqualTo(codeDept);
             assertThat(savedCommune.getPopulation()).isEqualTo(320000L);
+        }
+    }
+
+    @Nested
+    @DisplayName("retrieveCommuneAndUpdate")
+    class RetrieveCommuneAndUpdateTests {
+
+        @Test
+        @DisplayName("Should send POSITION messages (and not CENTRE) for each commune")
+        void shouldSendPositionMessagesForEachCommune() {
+            // Given : 2 communes existantes
+            ZoneGeographique commune1 = ImmutableZoneGeographique.builder()
+                    .code("33063")
+                    .nom("Bordeaux")
+                    .type("COMMUNE")
+                    .geometrie(ImmutableGeometrie.builder().type(TypeGeometrie.POLYGON).coordinates(List.of()).build())
+                    .build();
+
+            ZoneGeographique commune2 = ImmutableZoneGeographique.builder()
+                    .code("75056")
+                    .nom("Paris")
+                    .type("COMMUNE")
+                    .geometrie(ImmutableGeometrie.builder().type(TypeGeometrie.POLYGON).coordinates(List.of()).build())
+                    .build();
+
+            when(geoSecondaryPort.findAllCommunes()).thenReturn(List.of(commune1, commune2));
+
+            // When
+            geoImportService.retrieveCommuneAndUpdate();
+
+            // Then : 2 messages RabbitMQ envoyés avec le type POSITION (et non CENTRE pour éviter la boucle infinie)
+            ArgumentCaptor<ImportMessage> messageCaptor = ArgumentCaptor.forClass(ImportMessage.class);
+            verify(rabbitTemplate, times(2)).convertAndSend(
+                    eq(RabbitMQConfig.IMPORT_EXCHANGE),
+                    eq(RabbitMQConfig.IMPORT_ROUTING_KEY),
+                    messageCaptor.capture()
+            );
+
+            List<ImportMessage> messages = messageCaptor.getAllValues();
+            assertThat(messages.get(0).getType()).isEqualTo("POSITION");
+            assertThat(messages.get(0).getParentCode()).isEqualTo("33063");
+            assertThat(messages.get(1).getType()).isEqualTo("POSITION");
+            assertThat(messages.get(1).getParentCode()).isEqualTo("75056");
+        }
+    }
+
+    @Nested
+    @DisplayName("getPosition")
+    class GetPositionTests {
+
+        @Test
+        @DisplayName("Should fetch center coordinates and update commune")
+        void shouldFetchCenterAndUpdateCommune() {
+            // Given
+            String communeCode = "33063";
+            String jsonResponse = """
+                [
+                  {
+                    "code": "33063",
+                    "nom": "Bordeaux",
+                    "centre": {
+                      "type": "Point",
+                      "coordinates": [-0.5848, 44.8624]
+                    }
+                  }
+                ]
+                """;
+
+            ZoneGeographique existingCommune = ImmutableZoneGeographique.builder()
+                    .id("zone-123")
+                    .code("33063")
+                    .nom("Bordeaux")
+                    .type("COMMUNE")
+                    .parentCode("33")
+                    .population(260000L)
+                    .geometrie(ImmutableGeometrie.builder().type(TypeGeometrie.POLYGON).coordinates(List.of()).build())
+                    .build();
+
+            when(geoSecondaryPort.findByCode(communeCode)).thenReturn(Optional.of(existingCommune));
+            mockWebClientResponse(jsonResponse);
+
+            // When
+            geoImportService.getPosition(communeCode);
+
+            // Then
+            ArgumentCaptor<ZoneGeographique> zoneCaptor = ArgumentCaptor.forClass(ZoneGeographique.class);
+            verify(geoSecondaryPort, times(1)).save(zoneCaptor.capture());
+
+            ZoneGeographique updatedCommune = zoneCaptor.getValue();
+            assertThat(updatedCommune.getCode()).isEqualTo("33063");
+            assertThat(updatedCommune.getCentre()).isNotNull();
+            assertThat(updatedCommune.getCentre().getType()).isEqualTo(TypeGeometrie.POINT);
+
+            // Test de la méthode utilitaire d'extraction de coordonnées pour la Phase 3 (Open-Meteo)
+            assertThat(updatedCommune.extractCenterPoint()).isNotNull();
+            assertThat(updatedCommune.extractCenterPoint().getLongitude()).isEqualTo(-0.5848);
+            assertThat(updatedCommune.extractCenterPoint().getLatitude()).isEqualTo(44.8624);
+        }
+
+        @Test
+        @DisplayName("Should handle empty response gracefully without throwing")
+        void shouldHandleEmptyResponseGracefully() {
+            // Given : API gouv retourne un tableau vide
+            String communeCode = "99999";
+            mockWebClientResponse("[]");
+
+            // When
+            geoImportService.getPosition(communeCode);
+
+            // Then : Aucune sauvegarde déclenchée
+            verify(geoSecondaryPort, never()).save(any());
         }
     }
 }

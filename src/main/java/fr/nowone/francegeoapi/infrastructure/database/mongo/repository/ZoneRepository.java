@@ -18,6 +18,8 @@ public interface ZoneRepository extends MongoRepository<ZoneGeographiqueEntity, 
     @Query("{ 'type': ?0, 'geometrie': { $geoIntersects: { $geometry: { type: 'Point', coordinates: [ ?1, ?2 ] } } } }")
     Optional<ZoneGeographiqueEntity> findAt(String type, double longitude, double latitude);
 
+    Optional<ZoneGeographiqueEntity> findByCode(String code);
+
 }
 
 

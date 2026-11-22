@@ -47,6 +47,23 @@ public class AdminController {
         return ResponseEntity.ok("Calcul des populations terminé !");
     }
 
+
+
+    @GetMapping({ "/compute-position"})
+    public ResponseEntity<String> computeCentre() {
+        String position = "CENTRE";
+        ImportMessage message = ImmutableImportMessage.builder()
+                .type(position)
+                .build();
+
+        rabbitTemplate.convertAndSend(
+                RabbitMQConfig.IMPORT_EXCHANGE,
+                RabbitMQConfig.IMPORT_ROUTING_KEY,
+                message);
+
+        return ResponseEntity.ok("Récupération de la position des communes");
+    }
+
     @PostMapping("/user/{id}")
     public ResponseEntity<String> disableUser(@PathVariable UUID id) {
         userPrimaryPort.disableAccount(id);

@@ -16,8 +16,10 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Component
 public class GeoAdapters implements GeoSecondaryPort {
@@ -26,6 +28,7 @@ public class GeoAdapters implements GeoSecondaryPort {
     private final ZoneRepository  zoneRepository;
     private final ZoneGeographiqueMapper mapper;
     private static final Logger LOGGER = LoggerFactory.getLogger(GeoAdapters.class);
+
     public GeoAdapters(ZoneRepository zoneRepository,  ZoneGeographiqueMapper mapper, MongoTemplate mongoTemplate) {
         this.zoneRepository = zoneRepository;
         this.mapper = mapper;
@@ -39,6 +42,12 @@ public class GeoAdapters implements GeoSecondaryPort {
                 .findAt(type, point.getLongitude(), point.getLatitude())
                 .orElse(null);
         return mapper.toDomain(entity);
+    }
+
+    @Override
+    public Optional<ZoneGeographique> findByCode(String code) {
+        Optional<ZoneGeographiqueEntity> entity = zoneRepository.findByCode(code);
+        return entity.map(mapper::toDomain);
     }
 
     @Override
@@ -85,9 +94,15 @@ public class GeoAdapters implements GeoSecondaryPort {
         }
     }
 
+    public List<ZoneGeographique> findAllCommunes(){
+        List<ZoneGeographiqueEntity> entities = zoneRepository.findByType("COMMUNE");
+        return entities.stream().map(mapper::toDomain).toList();
+    }
+
     @Override
     public void save(ZoneGeographique zone) {
         ZoneGeographiqueEntity entity = mapper.toEntity(zone);
         zoneRepository.save(entity);
     }
+
 }

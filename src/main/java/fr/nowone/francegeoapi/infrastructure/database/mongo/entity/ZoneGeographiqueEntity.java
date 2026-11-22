@@ -18,6 +18,7 @@ public class ZoneGeographiqueEntity {
     private String parentCode;
     private GeometrieEntity geometrie;
     private Long population;
+    private GeometrieEntity centre;
 
 
 
@@ -77,5 +78,13 @@ public class ZoneGeographiqueEntity {
 
     public void setPopulation(Long population) {
         this.population = population;
+    }
+
+    public GeometrieEntity getCentre() {
+        return centre;
+    }
+
+    public void setCentre(GeometrieEntity centre) {
+        this.centre = centre;
     }
 }

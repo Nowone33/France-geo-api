@@ -31,6 +31,8 @@ public class ImportConsumer {
                 case "REGION" -> geoImportService.importRegions();
                 case "DEPARTEMENT" -> geoImportService.importDepartments();
                 case "COMMUNE" -> geoImportService.importCommunes(message.getParentCode());
+                case "CENTRE" -> geoImportService.retrieveCommuneAndUpdate();
+                case "POSITION" -> geoImportService.getPosition(message.getParentCode());
                 default -> LOGGER.warn("[?] Type d'import inconnu : {}", message.getType());
             }
             LOGGER.info("[OK] Import réussi pour : {}", message.getType());

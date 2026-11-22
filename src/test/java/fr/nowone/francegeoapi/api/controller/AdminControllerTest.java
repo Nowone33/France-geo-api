@@ -93,4 +93,29 @@ class AdminControllerTest {
             verify(geoPrimaryPort).updateAllPopulation();
         }
     }
+
+    @Nested
+    @DisplayName("GET /compute/position")
+    class ComputePositionTests {
+
+        @Test
+        @DisplayName("Should send a RabbitMQ message of type CENTRE and return 200 OK")
+        @WithMockUser(roles = "ADMIN")
+        void shouldLaunchComputeCentreSuccessfully() throws Exception {
+            ImportMessage expectedMessage = ImmutableImportMessage.builder()
+                    .type("CENTRE")
+                    .build();
+
+            mockMvc.perform(get("/api/admin/compute/position")
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string("Récupération de la position des communes"));
+
+            verify(rabbitTemplate).convertAndSend(
+                    RabbitMQConfig.IMPORT_EXCHANGE,
+                    RabbitMQConfig.IMPORT_ROUTING_KEY,
+                    expectedMessage
+            );
+        }
+    }
 }
