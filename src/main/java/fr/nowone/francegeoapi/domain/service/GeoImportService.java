@@ -9,13 +9,15 @@ import fr.nowone.francegeoapi.domain.model.ImmutableZoneGeographique;
 import fr.nowone.francegeoapi.domain.model.ZoneGeographique;
 import fr.nowone.francegeoapi.domain.ports.secondary.GeoSecondaryPort;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Logger;
+
 import java.util.stream.Collectors;
 
 @Service
@@ -25,7 +27,8 @@ public class GeoImportService {
     private final GeoSecondaryPort geoSecondaryPort;
     private final ObjectMapper objectMapper;
     private final RabbitTemplate rabbitTemplate;
-    private static final Logger LOGGER = Logger.getLogger(GeoImportService.class.getName());
+    private static final Logger LOGGER = LoggerFactory.getLogger(GeoImportService.class);
+    private static final String DEPARTEMENT = "DEPARTEMENT";
 
     public GeoImportService(WebClient webClient, GeoSecondaryPort geoSecondaryPort, ObjectMapper objectMapper, RabbitTemplate rabbitTemplate) {
         this.webClient = webClient;
@@ -48,7 +51,7 @@ public class GeoImportService {
             GouvFeatureCollectionResponse response = objectMapper.readValue(rawJson, GouvFeatureCollectionResponse.class);
 
             if(response != null && response.getFeatures() != null) {
-                LOGGER.info("[OK] " + response.getFeatures().size() + " régions récupérées.");
+                LOGGER.info("[OK] {}  régions récupérées.", response.getFeatures().size());
 
                 response.getFeatures().forEach(feature -> {
                     JsonNode props = feature.getProperties();
@@ -77,8 +80,7 @@ public class GeoImportService {
                 );
             }
         } catch (Exception ex) {
-            LOGGER.severe("[X] Erreur critique lors de l'importation des régions : " + ex.getMessage());
-            ex.printStackTrace();
+            LOGGER.error("[X] Erreur critique lors de l'importation des régions : {} ",ex.getMessage());
         }
     }
 
@@ -150,8 +152,7 @@ public class GeoImportService {
                 );
             }
         } catch (Exception ex){
-            LOGGER.severe("[X] Erreur critique lors du croisement des données des départements: " + ex.getMessage());
-            ex.printStackTrace();
+            LOGGER.error("[X] Erreur critique lors du croisement des données des départements: {}", ex.getMessage());
         }
     }
 
@@ -169,7 +170,7 @@ public class GeoImportService {
             GouvFeatureCollectionResponse response = objectMapper.readValue(jsonRaw, GouvFeatureCollectionResponse.class);
 
             if(response != null && response.getFeatures() != null){
-                LOGGER.info("[OK] " + response.getFeatures().size() + " communes récupérées.");
+                LOGGER.info("[OK] {} communes récupérées.", response.getFeatures().size());
                 response.getFeatures().forEach(feature -> {
 
                     JsonNode props = feature.getProperties();
@@ -189,19 +190,18 @@ public class GeoImportService {
             }
 
         }catch (Exception ex){
-            LOGGER.severe("[X] Erreur critique lors de la récupération des communes: " + ex.getMessage());
-            ex.printStackTrace();
+            LOGGER.error("[X] Erreur critique lors de la récupération des communes: {} ", ex.getMessage());
         }
     }
 
-    public void retrieveCommuneAndUpdate() {
-        List<ZoneGeographique> communes = geoSecondaryPort.findAllCommunes();
-        LOGGER.info("[!] Lancement de la mise à jour des centres pour " + communes.size() + " communes...");
-        communes.forEach(commune -> {
+    public void retrieveDeptsAndUpdate() {
+        List<ZoneGeographique> depts = geoSecondaryPort.findAllByType(DEPARTEMENT);
+        LOGGER.info("[!] Lancement de la mise à jour des centres pour les {} départements...", depts.size());
+        depts.forEach(dept -> {
             // Lancement de l'appel pour mise à jour des communes avec leur position
             ImportMessage message = ImmutableImportMessage.builder()
                     .type("POSITION")
-                    .parentCode(commune.getCode())
+                    .parentCode(dept.getCode())
                     .build();
 
             rabbitTemplate.convertAndSend(
@@ -212,51 +212,33 @@ public class GeoImportService {
         });
     }
 
-    /**
-     * @deprecated Utiliser {@link #retrieveCommuneAndUpdate()} (nom corrigé)
-     */
-    @Deprecated
-    public void retriveveCommuneAndUpdate() {
-        retrieveCommuneAndUpdate();
-    }
+    public void updateCentresForDepartement(String codeDept){
+        //GET https://geo.api.gouv.fr/departements/{codeDepartement}/communes?fields=code,nom,centre
+        String url = "https://geo.api.gouv.fr/departements/" + codeDept + "/communes?fields=code,nom,centre";
 
-    public void getPosition(String codeCommune) {
-        String url = "https://geo.api.gouv.fr/communes?code=" + codeCommune + "&fields=code,nom,centre";
-
-        try {
-            LOGGER.info("[!] Appel à l'API gouv pour récupération de la position de la commune : " + codeCommune);
+        try{
             String jsonRaw = webClient.get()
                     .uri(url)
                     .retrieve()
                     .bodyToMono(String.class)
                     .block();
+            CollectionType listType = objectMapper.getTypeFactory().constructCollectionType(List.class, PositionCommuneResponse.class);
 
-            CollectionType collectionType = objectMapper.getTypeFactory().constructCollectionType(List.class, PositionCommuneResponse.class);
-            List<PositionCommuneResponse> response = objectMapper.readValue(jsonRaw, collectionType);
+            List<PositionCommuneResponse> centresCommunes = objectMapper.readValue(jsonRaw, listType);
+            if(centresCommunes != null && !centresCommunes.isEmpty()){
+                // Filtrer les communes avec un centre et créer une Map [ Code -> Geometrie ]
+                Map<String, Geometrie> mapCentres = centresCommunes.stream()
+                        .filter( commune -> commune.getCentre() != null)
+                        .collect(Collectors.toMap(
+                                PositionCommuneResponse::getCode,
+                                PositionCommuneResponse::getCentre,
+                                (existing, replacement) -> existing
+                        ));
 
-            if (response == null || response.isEmpty()) {
-                LOGGER.warning("[?] Aucune donnée de centre retournée pour la commune " + codeCommune);
-                return;
+                geoSecondaryPort.updateCentresBulk(mapCentres);
             }
-
-            PositionCommuneResponse positionResponse = response.getFirst();
-
-            if (positionResponse != null && positionResponse.getCentre() != null) {
-                ZoneGeographique communeToUpdate = geoSecondaryPort.findByCode(codeCommune)
-                        .orElseThrow(() -> new IllegalArgumentException("Aucune commune trouvée pour ce code : " + codeCommune));
-
-                ZoneGeographique communeToSave = ImmutableZoneGeographique.builder()
-                        .from(communeToUpdate)
-                        .centre(positionResponse.getCentre())
-                        .build();
-
-                geoSecondaryPort.save(communeToSave);
-                LOGGER.info("[OK] Centre mis à jour pour la commune : " + codeCommune);
-            }
-
         } catch (Exception ex) {
-            LOGGER.severe("[X] Erreur critique lors de la récupération de la position des communes: " + ex.getMessage());
-            ex.printStackTrace();
+            LOGGER.error("[X] Erreur lors de l'import des centres pour le département {} : {}", codeDept, ex.getMessage());
         }
     }
 }

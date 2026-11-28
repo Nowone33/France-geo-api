@@ -106,7 +106,7 @@ class AdminControllerTest {
                     .type("CENTRE")
                     .build();
 
-            mockMvc.perform(get("/api/admin/compute/position")
+            mockMvc.perform(get("/api/admin/compute-position")
                             .contentType(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
                     .andExpect(content().string("Récupération de la position des communes"));

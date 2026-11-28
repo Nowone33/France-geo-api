@@ -1,11 +1,10 @@
 package fr.nowone.francegeoapi.domain.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import fr.nowone.francegeoapi.api.dto.ImmutablePositionCommuneResponse;
 import fr.nowone.francegeoapi.api.dto.ImportMessage;
-import fr.nowone.francegeoapi.domain.model.ImmutableGeometrie;
-import fr.nowone.francegeoapi.domain.model.ImmutableZoneGeographique;
-import fr.nowone.francegeoapi.domain.model.TypeGeometrie;
-import fr.nowone.francegeoapi.domain.model.ZoneGeographique;
+import fr.nowone.francegeoapi.api.dto.PositionCommuneResponse;
+import fr.nowone.francegeoapi.domain.model.*;
 import fr.nowone.francegeoapi.domain.ports.secondary.GeoSecondaryPort;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +21,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
@@ -209,31 +209,31 @@ class GeoImportServiceTest {
     }
 
     @Nested
-    @DisplayName("retrieveCommuneAndUpdate")
-    class RetrieveCommuneAndUpdateTests {
+    @DisplayName("retrieveDeptsAndUpdate")
+    class RetrieveDeptsAndUpdateTests {
 
         @Test
         @DisplayName("Should send POSITION messages (and not CENTRE) for each commune")
-        void shouldSendPositionMessagesForEachCommune() {
-            // Given : 2 communes existantes
-            ZoneGeographique commune1 = ImmutableZoneGeographique.builder()
-                    .code("33063")
-                    .nom("Bordeaux")
-                    .type("COMMUNE")
+        void shouldSendPositionMessagesForEachDept() {
+            // Given : 2 departements existants
+            ZoneGeographique dept1 = ImmutableZoneGeographique.builder()
+                    .code("33")
+                    .nom("Gironde")
+                    .type("DEPARTEMENT")
                     .geometrie(ImmutableGeometrie.builder().type(TypeGeometrie.POLYGON).coordinates(List.of()).build())
                     .build();
 
-            ZoneGeographique commune2 = ImmutableZoneGeographique.builder()
-                    .code("75056")
+            ZoneGeographique dept2 = ImmutableZoneGeographique.builder()
+                    .code("75")
                     .nom("Paris")
-                    .type("COMMUNE")
+                    .type("DEPARTEMENT")
                     .geometrie(ImmutableGeometrie.builder().type(TypeGeometrie.POLYGON).coordinates(List.of()).build())
                     .build();
 
-            when(geoSecondaryPort.findAllCommunes()).thenReturn(List.of(commune1, commune2));
+            when(geoSecondaryPort.findAllByType("DEPARTEMENT")).thenReturn(List.of(dept1, dept2));
 
             // When
-            geoImportService.retrieveCommuneAndUpdate();
+            geoImportService.retrieveDeptsAndUpdate();
 
             // Then : 2 messages RabbitMQ envoyés avec le type POSITION (et non CENTRE pour éviter la boucle infinie)
             ArgumentCaptor<ImportMessage> messageCaptor = ArgumentCaptor.forClass(ImportMessage.class);
@@ -245,77 +245,75 @@ class GeoImportServiceTest {
 
             List<ImportMessage> messages = messageCaptor.getAllValues();
             assertThat(messages.get(0).getType()).isEqualTo("POSITION");
-            assertThat(messages.get(0).getParentCode()).isEqualTo("33063");
+            assertThat(messages.get(0).getParentCode()).isEqualTo("33");
             assertThat(messages.get(1).getType()).isEqualTo("POSITION");
-            assertThat(messages.get(1).getParentCode()).isEqualTo("75056");
+            assertThat(messages.get(1).getParentCode()).isEqualTo("75");
         }
     }
 
     @Nested
-    @DisplayName("getPosition")
+    @DisplayName("updateCentresForDepartement")
     class GetPositionTests {
 
         @Test
         @DisplayName("Should fetch center coordinates and update commune")
-        void shouldFetchCenterAndUpdateCommune() {
+        void shouldFetchCenterAndCallBulkInsert() {
             // Given
-            String communeCode = "33063";
+            String deptCode = "33";
             String jsonResponse = """
                 [
+                    {
+                        "code": "33001",
+                        "nom": "Abzac",
+                        "centre": {
+                          "type": "Point",
+                          "coordinates": [-0.1281, 45.0123]
+                    }
+                   },
                   {
-                    "code": "33063",
-                    "nom": "Bordeaux",
-                    "centre": {
-                      "type": "Point",
-                      "coordinates": [-0.5848, 44.8624]
+                        "code": "33063",
+                        "nom": "Bordeaux",
+                        "centre": {
+                          "type": "Point",
+                          "coordinates": [-0.5848, 44.8624]
                     }
                   }
                 ]
                 """;
 
-            ZoneGeographique existingCommune = ImmutableZoneGeographique.builder()
-                    .id("zone-123")
-                    .code("33063")
-                    .nom("Bordeaux")
-                    .type("COMMUNE")
-                    .parentCode("33")
-                    .population(260000L)
-                    .geometrie(ImmutableGeometrie.builder().type(TypeGeometrie.POLYGON).coordinates(List.of()).build())
-                    .build();
 
-            when(geoSecondaryPort.findByCode(communeCode)).thenReturn(Optional.of(existingCommune));
             mockWebClientResponse(jsonResponse);
 
             // When
-            geoImportService.getPosition(communeCode);
+            geoImportService.updateCentresForDepartement(deptCode);
+
+            Geometrie abzacGeo = ImmutableGeometrie.builder()
+                    .type(TypeGeometrie.POINT)
+                    .coordinates(List.of(-0.1281, 45.0123))
+                    .build();
+
+            Geometrie bdxGeo = ImmutableGeometrie.builder()
+                    .type(TypeGeometrie.POINT)
+                    .coordinates(List.of(-0.5848, 44.8624))
+                    .build();
 
             // Then
-            ArgumentCaptor<ZoneGeographique> zoneCaptor = ArgumentCaptor.forClass(ZoneGeographique.class);
-            verify(geoSecondaryPort, times(1)).save(zoneCaptor.capture());
+            verify(geoSecondaryPort, times(1)).updateCentresBulk(Map.of("33001", abzacGeo, "33063", bdxGeo ));
 
-            ZoneGeographique updatedCommune = zoneCaptor.getValue();
-            assertThat(updatedCommune.getCode()).isEqualTo("33063");
-            assertThat(updatedCommune.getCentre()).isNotNull();
-            assertThat(updatedCommune.getCentre().getType()).isEqualTo(TypeGeometrie.POINT);
-
-            // Test de la méthode utilitaire d'extraction de coordonnées pour la Phase 3 (Open-Meteo)
-            assertThat(updatedCommune.extractCenterPoint()).isNotNull();
-            assertThat(updatedCommune.extractCenterPoint().getLongitude()).isEqualTo(-0.5848);
-            assertThat(updatedCommune.extractCenterPoint().getLatitude()).isEqualTo(44.8624);
         }
 
         @Test
         @DisplayName("Should handle empty response gracefully without throwing")
         void shouldHandleEmptyResponseGracefully() {
             // Given : API gouv retourne un tableau vide
-            String communeCode = "99999";
+            String deptCode = "99999";
             mockWebClientResponse("[]");
 
             // When
-            geoImportService.getPosition(communeCode);
+            geoImportService.updateCentresForDepartement(deptCode);
 
             // Then : Aucune sauvegarde déclenchée
-            verify(geoSecondaryPort, never()).save(any());
+            verify(geoSecondaryPort, never()).updateCentresBulk(any());
         }
     }
 }

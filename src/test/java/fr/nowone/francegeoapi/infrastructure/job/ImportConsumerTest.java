@@ -90,7 +90,7 @@ class ImportConsumerTest {
             importConsumer.handleImportMessage(message);
 
             // Then
-            verify(geoImportService, times(1)).retrieveCommuneAndUpdate();
+            verify(geoImportService, times(1)).retrieveDeptsAndUpdate();
             verifyNoMoreInteractions(geoImportService);
         }
 
@@ -98,17 +98,17 @@ class ImportConsumerTest {
         @DisplayName("POSITION - should call getPosition with commune code")
         void handleImportMessage_WithPosition_ShouldCallGetPosition() {
             // Given
-            String communeCode = "33063";
+            String deptCode = "33";
             ImportMessage message = ImmutableImportMessage.builder()
                     .type("POSITION")
-                    .parentCode(communeCode)
+                    .parentCode(deptCode)
                     .build();
 
             // When
             importConsumer.handleImportMessage(message);
 
             // Then
-            verify(geoImportService, times(1)).getPosition(communeCode);
+            verify(geoImportService, times(1)).updateCentresForDepartement(deptCode);
             verifyNoMoreInteractions(geoImportService);
         }
 
