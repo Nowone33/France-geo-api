@@ -15,6 +15,5 @@ public interface GeoSecondaryPort {
     void updateAllPopulation();
     void save(ZoneGeographique zoneGeographique);
     List<ZoneGeographique> findAllByType(String type);
-    Optional<ZoneGeographique> findByCode(String code);
     void updateCentresBulk(Map<String, Geometrie> centresByCommuneCode);
 }

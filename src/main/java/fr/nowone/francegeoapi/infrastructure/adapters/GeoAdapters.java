@@ -18,11 +18,9 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 @Component
 public class GeoAdapters implements GeoSecondaryPort {
@@ -45,12 +43,6 @@ public class GeoAdapters implements GeoSecondaryPort {
                 .findAt(type, point.getLongitude(), point.getLatitude())
                 .orElse(null);
         return mapper.toDomain(entity);
-    }
-
-    @Override
-    public Optional<ZoneGeographique> findByCode(String code) {
-        Optional<ZoneGeographiqueEntity> entity = zoneRepository.findByCode(code);
-        return entity.map(mapper::toDomain);
     }
 
     @Override

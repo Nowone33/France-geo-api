@@ -1,9 +1,7 @@
 package fr.nowone.francegeoapi.domain.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import fr.nowone.francegeoapi.api.dto.ImmutablePositionCommuneResponse;
 import fr.nowone.francegeoapi.api.dto.ImportMessage;
-import fr.nowone.francegeoapi.api.dto.PositionCommuneResponse;
 import fr.nowone.francegeoapi.domain.model.*;
 import fr.nowone.francegeoapi.domain.ports.secondary.GeoSecondaryPort;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
@@ -22,7 +20,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
