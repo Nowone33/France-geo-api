@@ -80,7 +80,7 @@ public class PreferencesService implements PreferencesPrimaryPort {
                 .user(user)
                 .communeCode(communeCode)
                 .typeAlert(type)
-                .tresholdValue(threshold)
+                .thresholdValue(threshold)
                 .build();
 
         alertSecondaryPort.save(alert);
@@ -103,8 +103,8 @@ public class PreferencesService implements PreferencesPrimaryPort {
                 .user(user)
                 .communeCode(communeCode)
                 .typeAlert(type)
-                .tresholdValue(threshold)
-                .lastTriggerAt(alert.getLastTriggerAt())
+                .thresholdValue(threshold)
+                .lastTriggeredAt(alert.getLastTriggeredAt())
                 .build();
 
         alertSecondaryPort.save(toBeUpdated);
@@ -125,9 +125,9 @@ public class PreferencesService implements PreferencesPrimaryPort {
                 .user(alert.getUser())
                 .communeCode(alert.getCommuneCode())
                 .typeAlert(type)
-                .tresholdValue(alert.getTresholdValue())
+                .thresholdValue(alert.getThresholdValue())
                 .isActive(false)
-                .lastTriggerAt(alert.getLastTriggerAt())
+                .lastTriggeredAt(alert.getLastTriggeredAt())
                 .build();
 
         alertSecondaryPort.save(inactiveAlert);

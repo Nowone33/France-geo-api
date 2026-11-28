@@ -17,9 +17,9 @@ public interface WeatherAlert {
     UserMetier getUser();
     String getCommuneCode();
     TypeAlert getTypeAlert();
-    double getTresholdValue();
+    double getThresholdValue();
     @Value.Default
     default boolean isActive(){return true;}
     @Nullable
-    LocalDateTime getLastTriggerAt();
+    LocalDateTime getLastTriggeredAt();
 }

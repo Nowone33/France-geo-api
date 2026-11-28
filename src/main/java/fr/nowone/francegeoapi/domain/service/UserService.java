@@ -12,6 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.UUID;
   /*
@@ -49,8 +51,6 @@ public class UserService implements UserPrimaryPort {
             throw new IllegalArgumentException("Il y a deja un compte associé à cet email");
         }
         String hashedPassword = passwordEncoder.encode(rawPassword);
-        // A virer (les roles sont inscrits avec un script en BDD) un nouvel utilisateur sera set par défaut avec le role user.
-        // L'admin via son dashboard pourra ensuite faire une elevation de privilège.
         Role defaultRole = roleSecondaryPort.findByName("ROLE_USER")
                 .orElseThrow(() -> new IllegalStateException("ROLE_USER absent de la base de donnée"));
         // 4. Crée et sauvegarde l'entité
@@ -60,6 +60,8 @@ public class UserService implements UserPrimaryPort {
                 .firstName(firstName)
                 .lastName(lastName)
                 .roles(Set.of(defaultRole))
+                .created(LocalDateTime.now())
+                .enabled(true)
                 .build();
         userSecondaryPort.save(newUser);
     }

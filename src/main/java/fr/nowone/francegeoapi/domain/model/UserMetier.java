@@ -13,6 +13,7 @@ import java.util.UUID;
 @JsonSerialize(as = ImmutableUserMetier.class)
 @JsonDeserialize(as = ImmutableUserMetier.class)
 public interface UserMetier {
+    @Nullable
     UUID getId();
     String getEmail();
     String getPassword();

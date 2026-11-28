@@ -18,6 +18,7 @@ public interface ZoneGeographique {
     String getType();
     @Nullable
     String getParentCode();
+    @Nullable
     Geometrie getGeometrie();
     @Nullable
     Long getPopulation();

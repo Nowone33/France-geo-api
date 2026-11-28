@@ -3,7 +3,7 @@ services:
     image: postgres:17-alpine
     container_name: france-geo-postgres
     ports:
-      - "5434:5434"
+      - "5434:5432"
     environment:
       - POSTGRES_DB=france_geo_sql
       - POSTGRES_USER=postgres
