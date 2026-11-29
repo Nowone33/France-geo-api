@@ -4,8 +4,11 @@ import fr.nowone.francegeoapi.api.mapper.ZoneGeographiqueDtoMapper;
 import fr.nowone.francegeoapi.api.mapper.ZoneGeographiqueDtoMapperImpl;
 import fr.nowone.francegeoapi.domain.model.*;
 import fr.nowone.francegeoapi.domain.ports.primary.GeoPrimaryPort;
-import fr.nowone.francegeoapi.infrastructure.mapper.TypeGeometrieMapper;
 import fr.nowone.francegeoapi.infrastructure.mapper.TypeGeometrieMapperImpl;
+import fr.nowone.francegeoapi.security.JwtAuthFilter;
+import fr.nowone.francegeoapi.security.JwtUtils;
+import fr.nowone.francegeoapi.security.SecurityConfig;
+import fr.nowone.francegeoapi.security.UserDetailsServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -14,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
@@ -25,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 @WebMvcTest(GeoController.class)
-@Import({ZoneGeographiqueDtoMapperImpl.class, TypeGeometrieMapperImpl.class})
+@Import({ZoneGeographiqueDtoMapperImpl.class, TypeGeometrieMapperImpl.class, SecurityConfig.class, JwtAuthFilter.class})
 class GeoControllerTest {
 
     @Autowired
@@ -37,6 +41,12 @@ class GeoControllerTest {
     @Autowired
     private ZoneGeographiqueDtoMapper mapper;
 
+
+    @MockitoBean
+    private UserDetailsService userDetailsService;
+
+    @MockitoBean
+    private JwtUtils jwtUtils;
 
 
     private List<ZoneGeographique> regions;
