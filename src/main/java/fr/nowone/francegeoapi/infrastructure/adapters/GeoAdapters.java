@@ -1,14 +1,16 @@
 package fr.nowone.francegeoapi.infrastructure.adapters;
 
+import fr.nowone.francegeoapi.domain.model.Geometrie;
 import fr.nowone.francegeoapi.domain.model.PointCoordonnee;
 import fr.nowone.francegeoapi.domain.model.ZoneGeographique;
 import fr.nowone.francegeoapi.domain.ports.secondary.GeoSecondaryPort;
-import fr.nowone.francegeoapi.infrastructure.database.entity.ZoneGeographiqueEntity;
-import fr.nowone.francegeoapi.infrastructure.database.repository.ZoneRepository;
+import fr.nowone.francegeoapi.infrastructure.database.mongo.entity.ZoneGeographiqueEntity;
+import fr.nowone.francegeoapi.infrastructure.database.mongo.repository.ZoneRepository;
 import fr.nowone.francegeoapi.infrastructure.mapper.ZoneGeographiqueMapper;
 import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
@@ -18,6 +20,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class GeoAdapters implements GeoSecondaryPort {
@@ -26,6 +29,7 @@ public class GeoAdapters implements GeoSecondaryPort {
     private final ZoneRepository  zoneRepository;
     private final ZoneGeographiqueMapper mapper;
     private static final Logger LOGGER = LoggerFactory.getLogger(GeoAdapters.class);
+
     public GeoAdapters(ZoneRepository zoneRepository,  ZoneGeographiqueMapper mapper, MongoTemplate mongoTemplate) {
         this.zoneRepository = zoneRepository;
         this.mapper = mapper;
@@ -86,8 +90,37 @@ public class GeoAdapters implements GeoSecondaryPort {
     }
 
     @Override
+    public List<ZoneGeographique> findAllByType(String type){
+        List<ZoneGeographiqueEntity> entities = zoneRepository.findByType(type);
+        return entities.stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
     public void save(ZoneGeographique zone) {
         ZoneGeographiqueEntity entity = mapper.toEntity(zone);
         zoneRepository.save(entity);
     }
+
+    @Override
+    public void updateCentresBulk(Map<String, Geometrie> centresByCommuneCode){
+        if(centresByCommuneCode.isEmpty()){
+            return;
+        }
+
+        // UNORDERD car pas de dépendances entre l'ordre de mise à jour des communes.
+        BulkOperations bulkOps = mongoTemplate.bulkOps(
+                BulkOperations.BulkMode.UNORDERED,
+                ZoneGeographiqueEntity.class
+        );
+
+        centresByCommuneCode.forEach((codeCommune, centreGeo) -> {
+            Query query = Query.query(Criteria.where("code").is(codeCommune).and("type").is("COMMUNE"));
+            Update update = new Update().set("centre", mapper.toEntity(centreGeo));
+            bulkOps.updateOne(query, update);
+        });
+
+        bulkOps.execute();
+        LOGGER.info("[OK] Bulk update de {} centres de communes exécuté avec succès.", centresByCommuneCode.size());
+    }
+
 }
