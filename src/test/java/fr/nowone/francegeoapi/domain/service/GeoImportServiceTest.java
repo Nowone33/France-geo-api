@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.nowone.francegeoapi.api.dto.ImportMessage;
 import fr.nowone.francegeoapi.domain.model.*;
 import fr.nowone.francegeoapi.domain.ports.secondary.GeoSecondaryPort;
+import fr.nowone.francegeoapi.infrastructure.client.geo.GeoImportService;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

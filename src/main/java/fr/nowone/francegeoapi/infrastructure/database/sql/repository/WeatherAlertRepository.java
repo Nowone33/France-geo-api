@@ -5,6 +5,7 @@ import fr.nowone.francegeoapi.infrastructure.database.sql.entity.WeatherAlertEnt
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,4 +13,5 @@ import java.util.UUID;
 public interface WeatherAlertRepository extends JpaRepository<WeatherAlertEntity, UUID> {
     Optional<WeatherAlertEntity> findByUserIdAndCommuneCode(UUID userId, String communeCode);
     Optional<WeatherAlertEntity> findByUserIdAndCommuneCodeAndTypeAlert(UUID user_id, String communeCode, TypeAlert typeAlert);
+    List<WeatherAlertEntity> findByIsActiveTrue();
 }

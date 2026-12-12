@@ -1,4 +1,4 @@
-package fr.nowone.francegeoapi.domain.service;
+package fr.nowone.francegeoapi.infrastructure.client.geo;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,6 +8,7 @@ import fr.nowone.francegeoapi.domain.model.Geometrie;
 import fr.nowone.francegeoapi.domain.model.ImmutableZoneGeographique;
 import fr.nowone.francegeoapi.domain.model.ZoneGeographique;
 import fr.nowone.francegeoapi.domain.ports.secondary.GeoSecondaryPort;
+import fr.nowone.francegeoapi.infrastructure.client.geo.dto.GouvFeatureCollectionResponse;
 import fr.nowone.francegeoapi.infrastructure.config.RabbitMQConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

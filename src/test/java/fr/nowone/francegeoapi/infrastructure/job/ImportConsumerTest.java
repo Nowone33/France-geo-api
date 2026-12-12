@@ -2,7 +2,7 @@ package fr.nowone.francegeoapi.infrastructure.job;
 
 import fr.nowone.francegeoapi.api.dto.ImmutableImportMessage;
 import fr.nowone.francegeoapi.api.dto.ImportMessage;
-import fr.nowone.francegeoapi.domain.service.GeoImportService;
+import fr.nowone.francegeoapi.infrastructure.client.geo.GeoImportService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
